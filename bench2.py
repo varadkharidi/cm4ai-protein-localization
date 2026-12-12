@@ -4,7 +4,7 @@
   D ("disclosed-like")  : cells from whole fields of view held out of 40 training antibodies; the protein is trained
                           on, these cells are not. The test set is half each kind (500 disclosed + 400 undisclosed proteins).
 
-  python bench2.py select
+  python bench2.py select          (also writes U4/D4: one cell per protein)
   python bench2.py predict --set U --tag T --ckpt DIR [--sampler heun25] [--cfg 1.0] [--target nucleus|self --scalehead F]
   python bench2.py vaert --set U --mode nucleus|self
   python bench2.py real --set U
@@ -41,6 +41,8 @@ def select(which="UD"):
     rng = np.random.RandomState(9)
     D = hold.sample(frac=1, random_state=rng).groupby("antibody_id").head(D_PER_AB).sort_values(["antibody_id", "image_key"])
     D.to_csv(f"{BENCH}/D.csv", index=False)
+    for name, full in (("U", pd.read_csv(f"{BENCH}/U.csv")), ("D", D)):  # one cell per protein, sampled 4 times
+        full.groupby("antibody_id").head(1).to_csv(f"{BENCH}/{name}4.csv", index=False)
     lib.log(f"D: {len(D)} cells / {D.antibody_id.nunique()} "
             f"antibodies from {hold.fov_key.nunique()} held-out fields of view ({len(hold)} cells excluded from training)")
 

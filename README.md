@@ -48,6 +48,7 @@ Each cell is sampled 4 times, as the organizers do. Pattern distance, energy sco
 | Path | What it is |
 |---|---|
 | `lib.py`, `lib2.py` | Data download (Hugging Face), normalization, fine-tuning loop, samplers and guidance |
+| `download_data.py`, `make_vocab.py` | Data download and the sequence-to-protein lookup tables |
 | `train2.py` | Fine-tuning entry point |
 | `bench.py`, `bench2.py` | Internal benchmark: prediction, scoring with cm4ai-evaluate, summary table |
 | `orchestrate.py` | Runs two GPU work queues in parallel (used on Kaggle 2×T4) |
@@ -58,23 +59,35 @@ Each cell is sampled 4 times, as the organizers do. Pattern distance, energy sco
 
 ## Reproducing
 
-All training and benchmarking ran on free Kaggle notebooks (2× T4).
+All training and benchmarking ran on free Kaggle notebooks (2× T4 GPUs, about 8 hours per training run).
 
 ```bash
 pip install -r requirements.txt
 sudo apt-get install ncbi-blast+
 export CM4AI_ROOT=/tmp/cm4ai CM4AI_OUT=./out
-python train2.py --split all --hours 8 --lr 1.5e-5 --hpa-frac 0 --out out/F
+
+# 1. data, checkpoint and protein lookup
+python download_data.py                    # ProtiCelli weights + up to 130 KOLF cells per antibody
+python make_vocab.py                       # BLAST database + vocab_labels.json
+python bench2.py select                    # held-out benchmark sets U, D, U4, D4
+
+# 2. fine-tune: S holds the benchmark cells out (for testing), F uses all data (for submission)
+python train2.py --split train --hours 8 --lr 3e-5 --hpa-frac 0 --out out/S
+python train2.py --split all   --hours 8 --lr 3e-5 --hpa-frac 0 --out out/F
+
+# 3. benchmark the held-out model: 4 samples per cell, scored with cm4ai-evaluate
 python bench2.py predict --set U4 --tag mine --ckpt out/S/ema_final --sampler heun25 --cfg 3.0 --interval 0.28,5.42 --k 4
 python bench2.py score --set U4 --tags mine
+
+# 4. package and test the submission
 python submission/build_bundle.py --ckpt out/F/ema_final --vae $CM4AI_ROOT/proticelli_ckpt/vae \
-    --blast $CM4AI_ROOT/vocab_blast/vocab --labels vocab_labels.json --config '{"sampler": {"kind": "heun", "steps": 25, "churn": 0.0}, "cfg": 3.0, "guide_interval": [0.28, 5.42], "target": "nucleus", "dtype": "float16", "batch_size": 8}' \
-    --out base.zip
+    --blast $CM4AI_ROOT/vocab_blast/vocab --labels vocab_labels.json --out base.zip \
+    --config '{"sampler": {"kind": "heun", "steps": 25, "churn": 0.0}, "cfg": 3.0, "guide_interval": [0.28, 5.42], "target": "nucleus", "dtype": "float16", "batch_size": 8}'
 python submission/add_esm_fallback.py --base base.zip --run submission/run.py --out weights.zip
 python submission/dryrun.py --bundle weights.zip --cells out/bench2/D.csv --n 24
 ```
 
-Model weights are not stored in this repository (about 1.2 GB); the scripts above rebuild them.
+The submitted model was trained in several continued runs (`--init` resumes from a checkpoint, with a lower learning rate for later runs). Model weights are not stored in this repository (about 1.2 GB); the steps above rebuild them.
 
 ## Data, licences and credits
 
