@@ -1,0 +1,9 @@
+proticelli @ git+https://github.com/cm4ai-anvil-dream-challenge/ProtiCelliDream
+cm4ai-evaluate[extended,subcell] @ git+https://github.com/cm4ai-anvil-dream-challenge/cm4ai-evaluate
+torch
+diffusers
+transformers
+bitsandbytes
+numpy
+pandas
+pillow
