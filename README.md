@@ -4,6 +4,10 @@ Generating where a protein sits inside a human stem cell, from three reference s
 
 This repository is my entry to the [CM4AI-AnVIL Cell Map Prediction DREAM Challenge](https://www.synapse.org/Synapse:syn77349038), organized by the Bridge2AI CM4AI project. The task: given a KOLF2.1J stem cell's nucleus, microtubule and ER images plus a protein's sequence, generate a realistic 512×512 image of that protein's location in that cell. The test set includes proteins the model has never been fine-tuned on, identified only by their sequence.
 
+![Real and generated protein images for four proteins held out of fine-tuning](docs/cm4ai_example.jpg)
+
+*Four randomly chosen cells whose proteins were held out of fine-tuning. Left to right: the three input stains, the real protein image, and two independent samples from the model. Cells from the CM4AI KOLF2.1J training set (CC BY 4.0).*
+
 > **Results:** the challenge rules embargo reporting results until the organizers' overview paper is published, so this README describes the method only.
 
 ## Approach
